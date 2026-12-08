@@ -1,7 +1,7 @@
 import path from 'path';
 import fs from 'fs';
 import { handle } from './ipc.mjs';
-import { isIgnored } from './tree.mjs';
+import { isIgnored, REMINDER_INBOX } from './tree.mjs';
 import { sendToWindow } from './window.mjs';
 
 // ---- Watching the vault ----
@@ -53,7 +53,12 @@ function onVaultEvent(root: string, filename: string | Buffer | null) {
   const rel = String(filename);
   // The same isIgnored() the tree uses, per path segment: without this every commit
   // would fire dozens of times over .git, and none of it is anything the UI shows.
-  if (rel.split(path.sep).some(isIgnored)) return;
+  // The one hidden entry that *is* news is the reminder inbox: another app dropped
+  // a reminder there, and the sync's read-reminders merges it. Only its own entries
+  // count — a dot-named file inside it is a drop still being written.
+  const segments = rel.split(path.sep);
+  const inbox = segments[0] === REMINDER_INBOX;
+  if ((inbox ? segments.slice(1) : segments).some(isIgnored)) return;
   const written = recentWrites.get(path.join(root, rel));
   if (written !== undefined && Date.now() - written < OWN_WRITE_MS) return;
   if (vaultChangeTimer) clearTimeout(vaultChangeTimer);

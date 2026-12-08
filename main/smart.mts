@@ -2,7 +2,7 @@ import path from 'path';
 import fs from 'fs';
 import { handle } from './ipc.mjs';
 import { vaultPath, isInside, assertReadableFile, assertTextContent, formatBytesLimit, isBinaryBuffer, MAX_TEXT_BYTES, MAX_IMAGE_BYTES } from './guards.mjs';
-import { isIgnored } from './tree.mjs';
+import { isIgnored, MEETING_MARKER } from './tree.mjs';
 import { noteOwnWrite } from './watch.mjs';
 import type { LookupSource } from '../types/ipc';
 import { runClaude, readClaudeJson, asRecord } from './claude.mjs';
@@ -54,6 +54,10 @@ async function gatherFiles(baseFolder: string): Promise<GatheredFile[]> {
     } catch {
       return;
     }
+    // A meeting Sound Recorder archived (transcript, notes, meeting.json): listed by
+    // name, never inlined. A busy month of meetings would otherwise spend the whole
+    // budget before the notes the prompt is about, and the model can still Read one.
+    const meeting = entries.some((e) => e.isFile() && e.name === MEETING_MARKER);
     for (const entry of entries) {
       if (isIgnored(entry.name)) continue;
       const full = path.join(dir, entry.name);
@@ -64,6 +68,10 @@ async function gatherFiles(baseFolder: string): Promise<GatheredFile[]> {
       if (!entry.isFile()) continue;
       const rel = path.relative(baseFolder, full);
       let content: string | null = null;
+      if (meeting) {
+        out.push({ rel, content });
+        continue;
+      }
       try {
         const stat = await fsp.stat(full);
         if (stat.size <= INLINE_FILE_MAX && budget - stat.size >= 0) {

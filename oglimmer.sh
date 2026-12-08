@@ -6,6 +6,7 @@
 #   ./oglimmer.sh run                launch the app (electron .)
 #   ./oglimmer.sh test               static checks (no test suite exists yet)
 #   ./oglimmer.sh build [--unsigned] package a macOS arm64 dmg + zip into dist/
+#   ./oglimmer.sh install-app [-y]   build Wisp.app and copy it to /Applications
 #   ./oglimmer.sh release <version>  bump, tag and push — CI builds and publishes
 #   ./oglimmer.sh clean              remove dist/ and in-place TS emits (and node_modules with --all)
 #   ./oglimmer.sh linux <cmd>        run/smoke/build on Linux in a mirrored tree
@@ -378,6 +379,53 @@ cmd_build() {
   ls -lh dist/*.dmg dist/*.zip 2>/dev/null || warn "no dmg/zip in dist/"
 }
 
+# --- install-app ------------------------------------------------------------
+
+# Build Wisp.app from this checkout and put it in /Applications. Packaged as the
+# `dir` target (the bare .app, no dmg/zip) and ad-hoc signed: notarization is for
+# a copy that is downloaded, and a locally built app carries no quarantine flag.
+cmd_install_app() {
+  local yes=0 dest="/Applications/Wisp.app" app="dist/mac-arm64/Wisp.app"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -y | --yes) yes=1 ;;
+      *) die "install-app: unknown option $1" ;;
+    esac
+    shift
+  done
+
+  need npx
+  [ "$(uname -s)" = "Darwin" ] || die "install-app needs a macOS host"
+  ensure_deps
+
+  if pgrep -xq Wisp; then
+    die "Wisp is running — quit it first"
+  fi
+
+  say "packaging Wisp $(pkg_version) as a bare .app (ad-hoc signed)"
+  npm run --silent build || die "build failed"
+  rm -rf "$app"
+  CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --arm64 \
+    -c.mac.identity=- -c.mac.notarize=false -c.mac.hardenedRuntime=false
+  [ -d "$app" ] || die "electron-builder did not produce $app"
+
+  if [ -e "$dest" ]; then
+    if [ -d /opt/homebrew/Caskroom/wisp ] || [ -d /usr/local/Caskroom/wisp ]; then
+      warn "$dest came from the Homebrew cask — 'brew upgrade' will replace this build"
+    fi
+    if [ "$yes" -eq 0 ] && [ ! -t 0 ]; then
+      die "$dest exists and there is no terminal to ask — rerun with -y to replace it"
+    fi
+    if [ "$yes" -eq 0 ] && ! confirm "replace $dest?"; then
+      die "not installed; the build is at $app"
+    fi
+    rm -rf "$dest"
+  fi
+
+  ditto "$app" "$dest"
+  ok "installed $dest ($(pkg_version))"
+}
+
 # --- linux ------------------------------------------------------------------
 
 # Everything Linux-specific lives in scripts/linux-sandbox.sh: it mirrors the
@@ -527,6 +575,11 @@ COMMANDS
                        ad-hoc for local smoke-testing, exactly as CI does when
                        no secrets are configured.
 
+  install-app [-y]     Build Wisp.app from this checkout (ad-hoc signed, no
+                       dmg) and copy it to /Applications. macOS host only.
+                       Refuses while Wisp is running; asks before replacing an
+                       existing copy unless -y.
+
   release <version>    Bump package.json to <patch|minor|major|X.Y.Z>, run the
         [--no-push]    checks, commit, tag v<version> and push. The tag push is
                        what makes CI publish the signed release and bump the
@@ -571,6 +624,7 @@ main() {
     run | start) cmd_run "$@" ;;
     test | check) cmd_test "$@" ;;
     build | dist) cmd_build "$@" ;;
+    install-app) cmd_install_app "$@" ;;
     release) cmd_release "$@" ;;
     clean) cmd_clean "$@" ;;
     linux) cmd_linux "$@" ;;

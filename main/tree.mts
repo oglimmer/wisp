@@ -15,6 +15,15 @@ export function isIgnored(name: string) {
   return name.startsWith('.') || IGNORED.has(name);
 }
 
+// Where other apps drop reminders for this vault — Sound Recorder sends a meeting
+// follow-up here once it has been confirmed. Hidden like every dot entry, but the
+// watcher lets its events through, and read-reminders merges it (main/reminders.mts).
+export const REMINDER_INBOX = '.wisp-inbox';
+
+// A folder Sound Recorder archived one meeting into: it holds a `meeting.json`
+// next to `notes.md` and `transcript.txt`.
+export const MEETING_MARKER = 'meeting.json';
+
 // Last-modified time in epoch ms, or 0 for anything that can't be stat'd (a
 // symlink to nowhere, an entry deleted between the readdir and here). The
 // recency list sorts on this, and 0 sorts to the bottom rather than the top.
