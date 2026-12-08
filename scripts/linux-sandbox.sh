@@ -104,9 +104,9 @@ electron_bin() { printf '%s\n' "$TREE/node_modules/electron/dist/electron"; }
 # without it the t64 rename is never detected and the un-installable name is the
 # one reported to the user.
 apt_package() {
-  if LC_ALL=C apt-cache policy "$1" 2>/dev/null | grep -q '^  Candidate: [^(]'; then
+  if grep -q '^  Candidate: [^(]' <<<"$(LC_ALL=C apt-cache policy "$1" 2>/dev/null)"; then
     printf '%s\n' "$1"
-  elif LC_ALL=C apt-cache policy "${1}t64" 2>/dev/null | grep -q '^  Candidate: [^(]'; then
+  elif grep -q '^  Candidate: [^(]' <<<"$(LC_ALL=C apt-cache policy "${1}t64" 2>/dev/null)"; then
     printf '%s\n' "${1}t64"
   else
     printf '%s\n' "$1" # let apt report it rather than guessing further
@@ -285,10 +285,10 @@ ensure_deps() {
   # source here. It is N-API, so the binary node-gyp produced against Node loads
   # under Electron unchanged — the same property the mac path relies on.
   local pty="$TREE/node_modules/node-pty/build/Release/pty.node"
-  if ! head -c 4 "$pty" 2>/dev/null | grep -qa ELF; then
+  if ! grep -qa ELF <<<"$(head -c 4 "$pty" 2>/dev/null)"; then
     say "building node-pty from source"
     (cd "$TREE" && npm rebuild node-pty --build-from-source)
-    head -c 4 "$pty" 2>/dev/null | grep -qa ELF || die "node-pty did not build a linux binary"
+    grep -qa ELF <<<"$(head -c 4 "$pty" 2>/dev/null)" || die "node-pty did not build a linux binary"
     ok "node-pty built for linux"
   fi
 
@@ -426,7 +426,7 @@ cmd_status() {
   printf 'sources       %s\n' "$(du -sh --exclude=node_modules --exclude=dist "$TREE" 2>/dev/null | cut -f1)"
   printf 'node_modules  %s\n' "$([ -d "$TREE/node_modules" ] && du -sh "$TREE/node_modules" | cut -f1 || echo 'not installed')"
   printf 'electron      %s\n' "$([ -x "$(electron_bin)" ] && node -p "require('$TREE/node_modules/electron/package.json').version" || echo 'binary missing')"
-  printf 'node-pty      %s\n' "$(head -c 4 "$TREE/node_modules/node-pty/build/Release/pty.node" 2>/dev/null | grep -qa ELF && echo 'built for linux' || echo 'not built')"
+  printf 'node-pty      %s\n' "$(grep -qa ELF <<<"$(head -c 4 "$TREE/node_modules/node-pty/build/Release/pty.node" 2>/dev/null)" && echo 'built for linux' || echo 'not built')"
   # The point of the exercise: whatever the mirror holds, the repo's own binary is
   # still the host's. An `Electron.app/...` here means the mac install is intact.
   printf 'repo binary   %s\n' "$([ -f "$ROOT/node_modules/electron/path.txt" ] && cat "$ROOT/node_modules/electron/path.txt" || echo 'no electron installed')"

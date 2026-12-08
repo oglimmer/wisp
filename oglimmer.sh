@@ -228,13 +228,13 @@ cmd_test() {
   listed=$(node -p "require('./package.json').build.files.join('\n')")
   for f in *.js *.mjs *.html *.css; do
     [ "$f" = "oglimmer.sh" ] && continue
-    if ! printf '%s\n' "$listed" | grep -qx -- "$f"; then
+    if ! grep -qx -- "$f" <<<"$listed"; then
       missing="$missing $f"
     fi
   done
   # A directory the per-file loop above cannot see: without "main/**" the packaged
   # app ships no main process at all.
-  if [ -d main ] && ! printf '%s\n' "$listed" | grep -qxF -- 'main/**'; then
+  if [ -d main ] && ! grep -qxF -- 'main/**' <<<"$listed"; then
     missing="$missing main/**"
   fi
   if [ -n "$missing" ]; then
