@@ -6,7 +6,7 @@
 #   ./oglimmer.sh run                launch the app (electron .)
 #   ./oglimmer.sh test               static checks (no test suite exists yet)
 #   ./oglimmer.sh build [--unsigned] package a macOS arm64 dmg + zip into dist/
-#   ./oglimmer.sh install-app [-y]   build Wisp.app and copy it to /Applications
+#   ./oglimmer.sh install [-y]       build Wisp.app and copy it to /Applications
 #   ./oglimmer.sh release <version>  bump, tag and push — CI builds and publishes
 #   ./oglimmer.sh clean              remove dist/ and in-place TS emits (and node_modules with --all)
 #   ./oglimmer.sh linux <cmd>        run/smoke/build on Linux in a mirrored tree
@@ -389,7 +389,7 @@ cmd_install_app() {
   while [ $# -gt 0 ]; do
     case "$1" in
       -y | --yes) yes=1 ;;
-      *) die "install-app: unknown option $1" ;;
+      *) die "install: unknown option $1" ;;
     esac
     shift
   done
@@ -575,10 +575,10 @@ COMMANDS
                        ad-hoc for local smoke-testing, exactly as CI does when
                        no secrets are configured.
 
-  install-app [-y]     Build Wisp.app from this checkout (ad-hoc signed, no
+  install [-y]         Build Wisp.app from this checkout (ad-hoc signed, no
                        dmg) and copy it to /Applications. macOS host only.
                        Refuses while Wisp is running; asks before replacing an
-                       existing copy unless -y.
+                       existing copy unless -y. Alias: install-app.
 
   release <version>    Bump package.json to <patch|minor|major|X.Y.Z>, run the
         [--no-push]    checks, commit, tag v<version> and push. The tag push is
@@ -620,11 +620,11 @@ main() {
   local cmd="${1:-help}"
   [ $# -gt 0 ] && shift
   case "$cmd" in
-    deps | install) cmd_deps "$@" ;;
+    deps) cmd_deps "$@" ;;
     run | start) cmd_run "$@" ;;
     test | check) cmd_test "$@" ;;
     build | dist) cmd_build "$@" ;;
-    install-app) cmd_install_app "$@" ;;
+    install | install-app) cmd_install_app "$@" ;;
     release) cmd_release "$@" ;;
     clean) cmd_clean "$@" ;;
     linux) cmd_linux "$@" ;;
