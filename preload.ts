@@ -76,6 +76,9 @@ const api: WispApi = {
   readReminders: (baseFolder) => ipcRenderer.invoke('read-reminders', baseFolder),
   writeReminders: (baseFolder, reminders) =>
     ipcRenderer.invoke('write-reminders', baseFolder, reminders),
+  // People: one note per person in People/, and the 1:1 points Sound Recorder sends.
+  readPeople: (baseFolder, skip) => ipcRenderer.invoke('read-people', baseFolder, skip),
+  createPerson: (baseFolder, name) => ipcRenderer.invoke('create-person', baseFolder, name),
   // Git: the vault may or may not be a repository, so gitInfo answers
   // { repo: false } for a plain folder rather than failing.
   gitInfo: (baseFolder) => ipcRenderer.invoke('git-info', baseFolder),

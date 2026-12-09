@@ -11,6 +11,7 @@ import './refs.mjs';
 import './watch.mjs';
 import './vault.mjs';
 import './reminders.mjs';
+import './people.mjs';
 import './images.mjs';
 import './git.mjs';
 import './smart.mjs';

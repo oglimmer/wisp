@@ -9,7 +9,7 @@ import { loadReminders } from './reminders.js';
 import { resetSmartPanel } from './smart.js';
 import { state } from './state.js';
 import { terminalVaultChanged } from './terminal.js';
-import { expanded, refreshTree } from './tree.js';
+import { expanded, mergePeopleInbox, refreshTree } from './tree.js';
 import { applyView } from './views.js';
 import { watchVault } from './watch.js';
 
@@ -50,6 +50,7 @@ async function openFolder(folder: string) {
   resetGitState();
   await refreshTree();
   await loadReminders();
+  await mergePeopleInbox();
   // Watch this folder rather than the last one: the terminal below works in the
   // vault while the app is open, and so can anything else.
   watchVault();

@@ -3,7 +3,7 @@
 import { api } from './api.js';
 import { promptModal } from './dialogs.js';
 import { showDiffFor } from './diff.js';
-import { currentFileEl, editorEl, treeEl, treeModeRecentBtn, treeModeTreeBtn } from './dom.js';
+import { currentFileEl, editorEl, treeEl, treeModePeopleBtn, treeModeRecentBtn, treeModeTreeBtn } from './dom.js';
 import { cancelPendingSave, flushSave, openFile } from './editor.js';
 import { applyGitDecorations, gitDirtyDirs, gitFileStatus, gitState, refreshGit } from './git.js';
 import { discardChanges } from './git-commit.js';
@@ -13,7 +13,7 @@ import { newReminder } from './reminders-ui.js';
 import { state } from './state.js';
 import { cssEscape, relativePath, setStatus } from './util.js';
 import { applyView, isImage } from './views.js';
-import type { TreeNode } from '../types/ipc';
+import type { Person, TreeNode } from '../types/ipc';
 
 export const expanded = new Set<string>(); // dir paths currently expanded
 
@@ -26,9 +26,14 @@ export const expanded = new Set<string>(); // dir paths currently expanded
 // render the same `.node-row[data-path]` rows, so the git decorations, drag & drop
 // and the context menu are written once and work in either.
 
-export type TreeMode = 'tree' | 'recent';
+// The third view, "1:1s", lists the notes in People/ — one per person I have 1:1s
+// with — and how many points are open for the next one (main/people.mts). It is a
+// view of files like the other two, so its rows are the same rows.
 
-let treeMode: TreeMode = localStorage.getItem('rawNotes.treeMode') === 'recent' ? 'recent' : 'tree';
+export type TreeMode = 'tree' | 'recent' | 'people';
+
+const savedMode = localStorage.getItem('rawNotes.treeMode');
+let treeMode: TreeMode = savedMode === 'recent' || savedMode === 'people' ? savedMode : 'tree';
 
 export async function setTreeMode(mode: TreeMode) {
   if (mode === treeMode) return;
@@ -41,6 +46,7 @@ export async function setTreeMode(mode: TreeMode) {
 function paintTreeModeButtons() {
   treeModeTreeBtn.classList.toggle('active', treeMode === 'tree');
   treeModeRecentBtn.classList.toggle('active', treeMode === 'recent');
+  treeModePeopleBtn.classList.toggle('active', treeMode === 'people');
 }
 
 paintTreeModeButtons();
@@ -61,6 +67,7 @@ export function scheduleRecentRefresh() {
 }
 
 export async function refreshTree() {
+  if (treeMode === 'people') return refreshPeople();
   const tree = await api.readTree(state.baseFolder);
   // The sidebar is scrolled by the user, and emptying it collapses its height —
   // which would send them back to the top on a rebuild they didn't ask for (the
@@ -94,6 +101,83 @@ export async function refreshTree() {
   // usually one git needs to hear about too.
   applyGitDecorations();
   refreshGit();
+}
+
+// The note open with unsaved edits, if any: a 1:1 merge must not write under it,
+// or the autosave would put the old buffer back over the merged points.
+function busyNote() {
+  return state.dirty ? state.currentFile : null;
+}
+
+// Merges the 1:1 points Sound Recorder dropped into the inbox. The 1:1s view does
+// this on every refresh; the other views call this from the vault sync and the
+// vault open, so points land in the notes whichever view is showing.
+export async function mergePeopleInbox() {
+  if (treeMode !== 'people' && state.baseFolder) await api.readPeople(state.baseFolder, busyNote());
+}
+
+async function refreshPeople() {
+  const res = await api.readPeople(state.baseFolder, busyNote());
+  const scroll = treeEl.scrollTop;
+  treeEl.innerHTML = '';
+  if (!res.ok) {
+    treeEl.appendChild(emptyNote('Could not read People/: ' + res.error));
+    return;
+  }
+  for (const person of res.people) treeEl.appendChild(renderPersonNode(person));
+  if (res.people.length === 0) {
+    treeEl.appendChild(
+      emptyNote('No people yet. Sound Recorder adds the people you confirm points for, or add one here.')
+    );
+  }
+  const add = document.createElement('div');
+  add.className = 'node-row person-add';
+  add.textContent = '＋ Add person…';
+  add.title = 'A new note in People/ for someone you have 1:1s with';
+  add.addEventListener('click', newPerson);
+  treeEl.appendChild(add);
+  treeEl.scrollTop = scroll;
+  markActiveRow();
+  applyGitDecorations();
+  refreshGit();
+}
+
+// One person: the tree's row for their note, with the name and the count of open
+// points for the next 1:1 at the right.
+function renderPersonNode(person: Person) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'tree-node';
+  const node: TreeNode = { name: person.name, path: person.path, type: 'file', mtime: person.mtime };
+  const { row, arrow, icon } = makeRow(node);
+  row.style.paddingLeft = '6px';
+  arrow.remove();
+  icon.textContent = '👤';
+  const spacer = document.createElement('span');
+  spacer.className = 'node-dir';
+  row.appendChild(spacer);
+  const count = document.createElement('span');
+  count.className = 'node-time person-open' + (person.open ? ' has-open' : '');
+  count.textContent = person.open ? String(person.open) : '';
+  count.title = person.open
+    ? `${person.open} open point${person.open === 1 ? '' : 's'} for the next 1:1`
+    : 'Nothing open for the next 1:1';
+  row.appendChild(count);
+  row.addEventListener('click', () => openFile(person.path, row));
+  wrapper.appendChild(row);
+  return wrapper;
+}
+
+async function newPerson() {
+  const name = await promptModal('Name of the person:', '');
+  if (!name || !name.trim()) return;
+  const res = await api.createPerson(state.baseFolder, name);
+  if (!res.ok) {
+    setStatus('Error: ' + res.error, true);
+    return;
+  }
+  await refreshTree();
+  const row = treeEl.querySelector(`[data-path="${cssEscape(res.path)}"]`);
+  await openFile(res.path, row);
 }
 
 function emptyNote(message: string) {

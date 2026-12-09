@@ -170,6 +170,22 @@ export type MovePath = (
 
 /** Entries come off disk unvalidated; `normalizeReminder()` vets each one. */
 export type ReadReminders = (baseFolder: VaultRoot) => Promise<Result<{ reminders: unknown[] }>>;
+/** One note in People/: a person I have 1:1s with (main/people.mts). */
+export interface Person {
+  /** The file name without `.md`. */
+  name: string;
+  /** Absolute path of the note. */
+  path: string;
+  /** Open points (`- [ ]`) under "Next 1:1". */
+  open: number;
+  mtime: number;
+}
+/**
+ * Merges Sound Recorder's 1:1 drops first. `skip`: the note open with unsaved
+ * edits, which a merge must not write under.
+ */
+export type ReadPeople = (baseFolder: VaultRoot, skip: string | null) => Promise<Result<{ people: Person[] }>>;
+export type CreatePerson = (baseFolder: VaultRoot, name: string) => Promise<Result<{ path: string }>>;
 export type WriteReminders = (
   baseFolder: VaultRoot,
   reminders: Reminder[]
@@ -355,6 +371,8 @@ export interface IpcHandlers {
   'move-path': MovePath;
   'read-reminders': ReadReminders;
   'write-reminders': WriteReminders;
+  'read-people': ReadPeople;
+  'create-person': CreatePerson;
   'git-info': GitInfo;
   'git-pull': GitPull;
   'git-commit': GitCommit;
@@ -410,6 +428,8 @@ export interface WispApi {
   analyzeImage: AnalyzeImage;
   readReminders: ReadReminders;
   writeReminders: WriteReminders;
+  readPeople: ReadPeople;
+  createPerson: CreatePerson;
   gitInfo: GitInfo;
   gitPull: GitPull;
   gitCommit: GitCommit;

@@ -16,7 +16,7 @@ import { openFile } from './editor.js';
 import { refreshGit } from './git.js';
 import { loadReminders } from './reminders.js';
 import { state } from './state.js';
-import { refreshTree } from './tree.js';
+import { mergePeopleInbox, refreshTree } from './tree.js';
 import { cssEscape, relativePath, setStatus } from './util.js';
 import { isImage } from './views.js';
 
@@ -47,6 +47,7 @@ async function syncVault() {
       await refreshTree();
       await refreshGit();
       await loadReminders();
+      await mergePeopleInbox();
       await reloadOpenFile();
     } while (queued);
   } finally {
